@@ -1,0 +1,19 @@
+# Supabase 무료 플랜은 7일간 활동이 없으면 일시정지됩니다.
+# 이 작업이 3일마다 사이트 설정을 한 번 읽어서 깨어 있게 유지합니다. (설정 필요 없음: js/config.js 값을 사용)
+name: supabase-keepalive
+on:
+  schedule:
+    - cron: "17 3 */3 * *"   # 3일마다 (한국시간 12:17)
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -oE "SUPABASE_URL: *'[^']+'" js/config.js | sed -E "s/.*'([^']+)'/\1/")
+          KEY=$(grep -oE "SUPABASE_ANON_KEY: *'[^']+'" js/config.js | sed -E "s/.*'([^']+)'/\1/")
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "config.js에 Supabase 값이 없습니다"; exit 1; fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/site_settings?select=id" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "HTTP $code"; test "$code" = "200"
